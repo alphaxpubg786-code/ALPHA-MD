@@ -6,14 +6,7 @@
 // ============================================
 
 const { waqar } = require('../waqar');
-
-// Interactive button payloads are rejected by some current WhatsApp clients.
-// Keep menus reliable by sending their headings/content as a normal text message.
-async function sendButtons(conn, to, payload) {
-    const parts = [payload.title, payload.text].filter(value => typeof value === 'string' && value.trim());
-    parts.push('Use the commands shown above; type .listmenu to return.');
-    return conn.sendMessage(to, { text: parts.join('\n\n') });
-}
+const { sendButtons } = require('gifted-btns');
 
 waqar({
     pattern: "listmenu",
@@ -32,9 +25,7 @@ async (conn, mek, m, { from, reply, pushname }) => {
 │  ✿━━━━━━━━━━━━━━━✿
 │  ✿ 👋 Hello ${pushname || 'king'}! 🫅🦁
 │  ✿ 💖 Welcome to ALPHA MD 
-│  ✿ 🎀 Use a command below to explore
-│  ✿ 📥 .download-menu  🎀 .media-menu  👑 .fun-menu
-│  ✿ 🛡️ .group-menu  ⚙️ .utility-menu  🔒 .owner-menu
+│  ✿ 🎀 Click a button below to explore
 ╰═══✿══════════════╝
 
 🌸 𝗣𝗼𝘄𝗲𝗿𝗲𝗱 𝗯𝘆 ALPHA MD 💖
@@ -193,8 +184,6 @@ async (conn, mek, m, { from, reply }) => {
 │  ✿ 🎵 .tomp3 - Video to MP3
 │  ✿ 🎙️ .toptt - Video to Voice
 │  ✿ 🎨 .togif - Video to GIF
-│  ✿ ✂️ .splitstatus - Split replied video into status clips
-│  ✿ 💾 .save - DM yourself a copy of replied normal media
 │  ✿ 🖼️ .s2i - Sticker to Image
 ╰═══✿══════════════╝
 
@@ -346,7 +335,6 @@ async (conn, mek, m, { from, reply }) => {
 │  ✿ ⏳ .uptime - Bot Uptime
 │  ✿ 📸 .getpp - Get Profile Pic
 │  ✿ 🎵 .lyrics - Song Lyrics
-│  ✿ 🎨 .tx - Text font styles
 │  ✿ 🌤️ .weather - Weather Info
 │  ✿ 🆔 .jid - Get Chat JID
 │  ✿ 💾 .ss - Status Saver

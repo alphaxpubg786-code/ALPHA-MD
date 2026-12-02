@@ -14,47 +14,6 @@ const config = require('../config');
 // ============================================
 const API_URL = 'https://arslan-apis.zone.id/download/mfire';
 
-// ============================================
-// 📘 FACEBOOK VIDEO DOWNLOAD
-// ============================================
-waqar({
-    pattern: 'fb',
-    alias: ['facebook', 'fbdl'],
-    desc: 'Download a public Facebook video',
-    category: 'download',
-    react: '🌸',
-    filename: __filename
-}, async (conn, mek, m, { from, q, reply }) => {
-    const url = q || m.quoted?.text || '';
-    if (!/^(https?:\/\/)?(www\.)?(facebook\.com|fb\.watch)\//i.test(url)) {
-        return reply('🌸 Please provide a valid public Facebook video link.\nExample: .fb https://facebook.com/...');
-    }
-
-    try {
-        await conn.sendMessage(from, { react: { text: '⏳', key: mek.key } }).catch(() => {});
-        const { data } = await axios.get(
-            `https://arslan-apis-v2.vercel.app/download/fbdown?url=${encodeURIComponent(url)}`,
-            { timeout: 60000, headers: { 'User-Agent': 'Mozilla/5.0' } }
-        );
-        const result = data?.result;
-        const download = result?.download || {};
-        const videoUrl = download.hd || download.sd || download.p480;
-        if (data?.status !== true || result?.status !== true || !videoUrl) {
-            return reply('🌸 Facebook video fetch nahi ho saka. Link public ho aur dobara try karein.');
-        }
-
-        await conn.sendMessage(from, {
-            video: { url: videoUrl },
-            mimetype: 'video/mp4',
-            caption: `🌸 *Facebook Video*\n\n🎬 ${result.metadata?.title || 'Video'}\n👑 Powered by ALPHA MD`
-        }, { quoted: fakevCard });
-        await conn.sendMessage(from, { react: { text: '✅', key: mek.key } }).catch(() => {});
-    } catch (error) {
-        console.error('[Facebook download] Error:', error.response?.data || error.message);
-        return reply('🌸 Facebook downloader temporarily unavailable. Please try again later.');
-    }
-});
-
 function boyBox(title, rows) {
     const body = rows.map(([emoji, label, value]) => 
         `│  ✿ ${emoji} ${label}: ${value || ''}`
@@ -69,6 +28,151 @@ ${body}
 > ALPHA MD
 `;
 }
+// ============================================
+// 📘 FACEBOOK DOWNLOAD
+// ============================================
+waqar({
+    pattern: "fb",
+    alias: ["facebook", "fbdl"],
+    desc: "🌸 Download Facebook video",
+    category: "download",
+    react: "🌸",
+    filename: __filename
+}, async (conn, mek, m, { from, q, reply }) => {
+    try {
+        if (!q) {
+            return reply(
+                "🌸 Please provide a Facebook video link.\n\n" +
+                "Example: .fb https://facebook.com/xxxx 💕"
+            );
+        }
+
+        // Facebook URL check
+        if (
+            !q.includes("facebook.com") &&
+            !q.includes("fb.watch")
+        ) {
+            return reply("🌸 Valid Facebook URL nahi hai 💕");
+        }
+
+        await conn.sendMessage(from, {
+            react: {
+                text: "🌸",
+                key: mek.key
+            }
+        });
+
+        // New Facebook Downloader API
+        const api =
+            `https://arslan-apis-v2.vercel.app/download/fbdown?url=${encodeURIComponent(q)}`;
+
+        const { data } = await axios.get(api, {
+            timeout: 60000,
+            headers: {
+                "User-Agent": "Mozilla/5.0"
+            }
+        });
+
+        // API response check
+        if (
+            !data ||
+            data.status !== true ||
+            !data.result ||
+            data.result.status !== true
+        ) {
+            return reply(
+                "🌸 Facebook video fetching Error 💕"
+            );
+        }
+
+        const result = data.result;
+        const download = result.download || {};
+        const metadata = result.metadata || {};
+
+        // Prefer HD, fallback to SD, then 480p
+        const videoUrl =
+            download.hd ||
+            download.sd ||
+            download.p480 ||
+            null;
+
+        // No download URL
+        if (!videoUrl) {
+            return reply(
+                "🌸 Facebook video ka download link nahi mila 💕"
+            );
+        }
+
+        // Quality detect
+        let quality = "SD";
+
+        if (download.hd && videoUrl === download.hd) {
+            quality = "720p HD";
+        } else if (download.p480 && videoUrl === download.p480) {
+            quality = "480p";
+        } else if (download.sd && videoUrl === download.sd) {
+            quality = "360p SD";
+        }
+
+        // Caption
+        const caption =
+            `🌸 *Facebook Video*\n\n` +
+            `🎬 *Quality:* ${quality}\n` +
+            `⏱ *Duration:* ${metadata.duration || "N/A"}\n\n` +
+            `👑 *Powered by ALPHA MD*`;
+
+        // Send video
+        await conn.sendMessage(
+            from,
+            {
+                video: {
+                    url: videoUrl
+                },
+                mimetype: "video/mp4",
+                caption: caption,
+
+                contextInfo: {
+                    externalAdReply: {
+                        title:
+                            metadata.title ||
+                            "Facebook Video",
+
+                        body:
+                            "Facebook Downloader",
+
+                        thumbnailUrl:
+                            metadata.thumbnail ||
+                            undefined,
+
+                        mediaType: 1,
+                        renderLargerThumbnail: true
+                    }
+                }
+            },
+            {
+                quoted: fakevCard
+            }
+        );
+
+        // Success reaction
+        await conn.sendMessage(from, {
+            react: {
+                text: "💖",
+                key: mek.key
+            }
+        });
+
+    } catch (err) {
+        console.error(
+            "🌸 FB-DL ERROR:",
+            err.response?.data || err.message || err
+        );
+
+        return reply(
+            "🌸 Error aagaya, thori dair baad try karo 💕"
+        );
+    }
+});
 // ============================================
 // 📥 IGDL - MAIN DOWNLOADER
 // ============================================
@@ -255,7 +359,7 @@ waqar({
     }
 });
 // ============================================
-// 🎵 TIKTOK DOWNLOAD - CONFIRMED WORKING API
+// 🎵 TIKTOK DOWNLOAD
 // ============================================
 waqar({
     pattern: "tiktok",
@@ -267,37 +371,51 @@ waqar({
 }, async (conn, mek, m, { from, args, reply }) => {
     try {
         const tiktokUrl = args[0] || m.quoted?.text;
-        if (!tiktokUrl || !/^(https?:\/\/)?(www\.)?(tiktok\.com|vt\.tiktok\.com)\//i.test(tiktokUrl)) {
-            return reply('🌸 Please provide a valid TikTok video URL.\nExample: .tiktok https://www.tiktok.com/@user/video/123 💕');
+        if (!tiktokUrl || !tiktokUrl.includes("tiktok.com")) {
+            return reply('🌸 Please provide a valid TikTok video URL.\nExample: .tiktok https://tiktok.com/... 💕');
         }
 
         await conn.sendMessage(from, { react: { text: '🌸', key: mek.key } });
 
-        const apiUrl = `https://adeel-xtech-apis.vercel.app/api/ttdl?url=${encodeURIComponent(tiktokUrl)}`;
-        const { data } = await axios.get(apiUrl, {
-            timeout: 60000,
-            headers: { 'User-Agent': 'Mozilla/5.0', Accept: 'application/json' }
-        });
-        const videoUrl = data?.status === true && data?.result?.video;
+        const apiUrl = `https://api.nexoracle.com/downloader/tiktok-nowm?apikey=free_key@maher_apis&url=${encodeURIComponent(tiktokUrl)}`;
+        const response = await axios.get(apiUrl);
 
-        if (!videoUrl) {
-            await conn.sendMessage(from, { react: { text: '❌', key: mek.key } });
-            return reply('🌸 TikTok video link nahi mila. Link public/valid hona chahiye. 💕');
+        if (!response.data || response.data.status !== 200 || !response.data.result) {
+            return reply('🌸 Unable to fetch the video. Please check the URL and try again. 💕');
         }
 
-        const title = data.result.title || 'TikTok Video';
+        const { title, thumbnail, author, metrics, url } = response.data.result;
+
+        await reply(`🌸 Downloading TikTok video by @${author.username}... Please wait 💕`);
+
+        const videoResponse = await axios.get(url, { responseType: 'arraybuffer' });
+        if (!videoResponse.data) {
+            return reply('🌸 Failed to download the video. Please try again later. 💕');
+        }
+
+        const videoBuffer = Buffer.from(videoResponse.data, 'binary');
+
         await conn.sendMessage(from, {
-            video: { url: videoUrl },
-            mimetype: 'video/mp4',
-            caption: `🌸 *TikTok Downloader*\n\n🎬 *Title:* ${title}\n\n👑 Powered by ALPHA MD`,
-            contextInfo: { mentionedJid: [m.sender] }
+            video: videoBuffer,
+            caption: `🌸 *TikTok Video*\n\n🔖 *Title*: ${title || "No title"}\n👤 *Author*: @${author.username} (${author.nickname})\n❤️ *Likes*: ${metrics.digg_count}\n💬 *Comments*: ${metrics.comment_count}\n🔁 *Shares*: ${metrics.share_count}\n📥 *Downloads*: ${metrics.download_count}\n\n👑 Powered by ALPHA MD`,
+            contextInfo: {
+                mentionedJid: [m.sender],
+                forwardingScore: 999,
+                isForwarded: true,
+                forwardedNewsletterMessageInfo: {
+                    newsletterJid: '120363433260974040@newsletter',
+                    newsletterName: 'ALPHA MD',
+                    serverMessageId: 143
+                }
+            }
         }, { quoted: fakevCard });
 
         await conn.sendMessage(from, { react: { text: '💖', key: mek.key } });
+
     } catch (error) {
-        console.error('🌸 TikTok Error:', error.response?.data || error.message || error);
+        console.error('🌸 TikTok Error:', error);
+        reply('🌸 Unable to download the video. Please try again later. 💕');
         await conn.sendMessage(from, { react: { text: '❌', key: mek.key } });
-        reply('🌸 TikTok downloader temporarily unavailable. Please try again later. 💕');
     }
 });
 // ============================================

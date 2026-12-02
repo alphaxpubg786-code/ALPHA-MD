@@ -94,7 +94,7 @@ waqar({
         };
 
         // ── SEND WITH GIFTED-BTNS ─────────────────────────────
-        await sendInteractiveMessage(conn, from, {
+        await sendInteractiveMessage(waqar, from, {
             text: text,
             footer: `💖 ${botName} | ${uptime}`,
             interactiveButtons: [

@@ -15,32 +15,23 @@ const positiveKeywords = [
 ];
 
 function unwrapViewOnce(input) {
-    // `quoted` can be the bot wrapper ({ message }) or raw quotedMessage.
     let current = input?.message || input;
     let isViewOnce = false;
-    for (let i = 0; i < 8 && current; i++) {
-        const wrapper = current.viewOnceMessage ||
-            current.viewOnceMessageV2 ||
-            current.viewOnceMessageV2Extension;
-        if (wrapper?.message) {
+    for (let i = 0; i < 4 && current; i++) {
+        if (current.viewOnceMessage?.message) {
             isViewOnce = true;
-            current = wrapper.message;
-            continue;
+            current = current.viewOnceMessage.message;
+        } else if (current.viewOnceMessageV2?.message) {
+            isViewOnce = true;
+            current = current.viewOnceMessageV2.message;
+        } else if (current.viewOnceMessageV2Extension?.message) {
+            isViewOnce = true;
+            current = current.viewOnceMessageV2Extension.message;
+        } else {
+            break;
         }
-        // View-once media is often nested inside an ephemeral message.
-        if (current.ephemeralMessage?.message) {
-            current = current.ephemeralMessage.message;
-            continue;
-        }
-        if (current.documentWithCaptionMessage?.message) {
-            current = current.documentWithCaptionMessage.message;
-            continue;
-        }
-        break;
     }
-    const media = current || {};
-    if (media.imageMessage?.viewOnce || media.videoMessage?.viewOnce ||
-        media.audioMessage?.viewOnce || media.documentMessage?.viewOnce) {
+    if (current?.imageMessage?.viewOnce || current?.videoMessage?.viewOnce || current?.audioMessage?.viewOnce) {
         isViewOnce = true;
     }
     return { content: current, isViewOnce };
@@ -77,28 +68,6 @@ async function downloadMedia(media, quoted) {
     return null;
 }
 
-function getQuotedSender(mek, quoted) {
-    const message = mek?.message || {};
-    const contextInfo = message.extendedTextMessage?.contextInfo ||
-        message.imageMessage?.contextInfo ||
-        message.videoMessage?.contextInfo ||
-        message.audioMessage?.contextInfo ||
-        message.documentMessage?.contextInfo;
-    const quotedMessage = quoted?.msg || quoted;
-    return contextInfo?.participant || quotedMessage?.key?.participant ||
-        quotedMessage?.participant || quotedMessage?.sender || '';
-}
-
-function normalizeJid(jid) {
-    return String(jid || '').trim().toLowerCase().replace(/:\d+(?=@)/, '');
-}
-
-function isOwnMediaReply(mek, quoted, sender) {
-    const quotedSender = normalizeJid(getQuotedSender(mek, quoted));
-    const currentSender = normalizeJid(sender);
-    return Boolean(quotedSender && currentSender && quotedSender === currentSender);
-}
-
 function formatBytes(bytes) {
     if (!bytes) return '0 Bytes';
     const k = 1024;
@@ -111,10 +80,6 @@ async function handleViewOnce(conn, mek, m, context) {
     const { from, reply, quoted, sender } = context;
     try {
         const quotedMsg = quoted?.msg || quoted || mek?.quoted || mek?.message?.extendedTextMessage?.contextInfo?.quotedMessage;
-        if (!quotedMsg) return reply('🌸 View-once message par reply karke `.vv` bhejein.');
-        if (!isOwnMediaReply(mek, quoted, sender)) {
-            return reply('🔒 `.vv` sirf aapke apne bheje hue view-once media ke liye available hai.');
-        }
         const { content, isViewOnce } = unwrapViewOnce(quotedMsg);
         if (!isViewOnce) return reply('🌸 Please reply to a view-once image, video or audio message.\n\nUse: .vv');
 
@@ -144,7 +109,7 @@ async function handleViewOnce(conn, mek, m, context) {
         else outgoing = { document: buffer, fileName: media.message.fileName || 'view-once-file', mimetype: media.message.mimetype || 'application/octet-stream', caption, contextInfo };
 
         await conn.sendMessage(from, { react: { text: '🌸', key: mek.key } }).catch(() => {});
-        await conn.sendMessage(sender || m?.sender || from, outgoing, { quoted: fakevCard });
+        await conn.sendMessage(sender || from, outgoing, { quoted: fakevCard });
         await conn.sendMessage(from, { react: { text: '💖', key: mek.key } }).catch(() => {});
     } catch (error) {
         console.error('[ViewOnce] Error:', error);
@@ -202,4 +167,4 @@ waqar({
     return reply(`📋 View-once keywords (${positiveKeywords.length}):\n${positiveKeywords.join(', ')}\n\nAuto mode: ${config.AUTO_VIEW_ONCE === 'true' ? 'ON' : 'OFF'}\nUse .vvset on/off`);
 });
 
-module.exports = { handleViewOnce, unwrapViewOnce, isOwnMediaReply };
+module.exports = { handleViewOnce, unwrapViewOnce };

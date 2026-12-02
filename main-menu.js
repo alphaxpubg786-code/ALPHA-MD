@@ -5,6 +5,7 @@
 // ============================================
 
 const { waqar, commands } = require('../waqar');
+const { sendInteractiveMessage } = require('gifted-btns');
 const moment = require('moment-timezone');
 const config = require('../config');
 const axios = require('axios');
@@ -67,60 +68,6 @@ function getRandomItem(arr) {
     return arr[Math.floor(Math.random() * arr.length)];
 }
 
-function normalizeCommandName(value) {
-    return String(value || '')
-        .trim()
-        .replace(/^\.+/, '')
-        .split(/\s+/)[0]
-        .replace(/\?+$/, '')
-        .toLowerCase();
-}
-
-function buildCommandSections(commandRegistry, prefix) {
-    const groupedCommands = new Map();
-    const seenNames = new Set();
-    const categoryOrder = [
-        'DOWNLOAD', 'AI', 'MUSIC', 'AUDIO', 'MEDIA', 'TEXT', 'FUN', 'TOOLS',
-        'UTILITY', 'GROUP', 'SECURITY', 'SETTINGS', 'OWNER', 'CHANNEL',
-        'INFO', 'GENERAL', 'PDF', 'PRIVACY', 'MAIN', 'MENU'
-    ];
-    const categoryLabels = { DOWNLOAD: 'DOWNLOADS' };
-
-    for (const command of commandRegistry) {
-        if (!command || command.dontAddCommandList || !command.pattern) continue;
-        const category = String(command.category || 'utility').trim().toUpperCase();
-        for (const value of [command.pattern, ...(Array.isArray(command.alias) ? command.alias : [])]) {
-            const name = normalizeCommandName(value);
-            if (!name || seenNames.has(name)) continue;
-            seenNames.add(name);
-            if (!groupedCommands.has(category)) groupedCommands.set(category, []);
-            groupedCommands.get(category).push(name);
-        }
-    }
-
-    const commandSections = [...groupedCommands.entries()]
-        .sort(([a], [b]) => {
-            const ai = categoryOrder.indexOf(a);
-            const bi = categoryOrder.indexOf(b);
-            return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi) || a.localeCompare(b);
-        })
-        .map(([category, names]) => {
-            const label = categoryLabels[category] || category;
-            const rows = [...names].sort((a, b) => a.localeCompare(b)).map(name => `│  │● ${prefix}${name}`);
-            return [
-                `╭──⟦ *${label}-CMDS* ⟧`,
-                '│',
-                '│  ┌',
-                ...rows,
-                '│  └',
-                '╰──'
-            ].join('\n');
-        })
-        .join('\n\n');
-
-    return { commandSections, visibleCommandCount: seenNames.size };
-}
-
 // ============================================
 // 🎬 MAIN MENU (Random Video + Audio)
 // ============================================
@@ -154,9 +101,27 @@ waqar({
 
         // ── Send the owner's selected menu video ─────────────
         const randomVideo = getRandomItem(VIDEO_URLS);
+        const randomAudio = null;
 
-        // ── Build a complete categorized command-and-alias list ──
-        const { commandSections, visibleCommandCount } = buildCommandSections(commands, prefix);
+        // ── Build Menu Text ────────────────────────────────────
+        // ── Build full categorized command list dynamically ─────
+        const groupedCommands = {};
+        for (const command of commands) {
+            if (!command || command.dontAddCommandList || !command.pattern) continue;
+            const category = String(command.category || 'utility').toUpperCase();
+            if (!groupedCommands[category]) groupedCommands[category] = new Set();
+            groupedCommands[category].add(String(command.pattern));
+        }
+        const commandSections = Object.entries(groupedCommands)
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([category, values]) => {
+                const names = [...values].sort();
+                const rows = [];
+                for (let i = 0; i < names.length; i += 3) {
+                    rows.push(`> ┃ ├⊷ ${names.slice(i, i + 3).map(name => `${prefix}${name}`).join('   ')}`);
+                }
+                return [`> ╭━━⟦ *${category}-CMDS* ⟧`, ...rows, '> ╰━━'].join('\n');
+            }).join('\n');
         const pairingUrl = config.PAIRING_URL || config.APP_URL || 'https://annu-don-production.up.railway.app/';
         const headerText = `
 ╭━━━━❲〘 *ALPHA MD* 〙❳━━━
@@ -167,7 +132,7 @@ waqar({
 > ┃ *Date:* ${pakDate}
 > ┃ *Memory:* ${memory} MB
 > ┃ *Uptime:* ${uptime}
-> ┃ *Command names:* ${visibleCommandCount} (commands + aliases)
+> ┃ *Commands:* ${totalCommands}
 > ┃ *Pairing:* ${pairingUrl || 'Set APP_URL in Railway Variables'}
 > ┃ *Channel:* ${config.CHANNEL_LINK || 'https://whatsapp.com/channel/0029VbEHpir6mYPSxtiCRs2q'}
 > ╰━
@@ -176,7 +141,7 @@ waqar({
 ${commandSections}
 
 > _Powered by ALPHA MD_
-> _All registered command names and aliases are listed above._
+> _Select a category below for interactive buttons._
         `.trim();
 
         // ── Context Info ───────────────────────────────────────
@@ -236,13 +201,104 @@ ${commandSections}
             { id: 'menu_stalk', title: '👀 sᴛᴀʟᴋ' }
         ];
 
-        // The full command list is already attached as the image caption,
-        // matching the classic image-first WhatsApp menu layout.
+        // ── Send Interactive Message ──────────────────────────
+        await sendInteractiveMessage(conn, from, {
+            text: `🌸 *${botName}*\n\n📌 Tap below to open menu categories and quick actions.`,
+            footer: `💖 ${botName} | ${uptime}`,
+            interactiveButtons: [
+                {
+                    name: 'single_select',
+                    buttonParamsJson: JSON.stringify({
+                        title: '🔖 ᴛᴀᴘ ᴛᴏ ᴏᴘᴇɴ ᴍᴇɴᴜ 💻',
+                        sections: [
+                            {
+                                title: '📌 ᴄᴀᴛᴇɢᴏʀɪᴇs',
+                                highlight_label: '🔍 sᴇʟᴇᴄᴛ',
+                                rows: categories.map(cat => ({
+                                    title: cat.title,
+                                    description: `Tap to view ${cat.title} commands`,
+                                    id: cat.id
+                                }))
+                            },
+                            {
+                                title: '⚡ Qᴜɪᴄᴋ Cᴏᴍᴍᴀɴᴅ Bᴜᴛᴛᴏɴs',
+                                highlight_label: '🚀 ᴡᴏʀᴋɪɴɢ ᴄᴍᴅs',
+                                rows: [
+                                    { title: '✅ Bot Health', description: 'Check online status and memory', id: 'health' },
+                                    { title: '💓 Alive / Status', description: 'Open interactive bot status', id: 'alive' },
+                                    { title: '⚡ Ping Test', description: 'Check bot response speed', id: 'ping' },
+                                    { title: '📚 All Commands', description: 'Show every available command', id: 'allcmds' },
+                                    { title: '👑 Owner Info', description: 'Show ALPHA MD contact', id: 'ownerinfo' },
+                                    { title: '📢 My Channel / JID', description: 'Resolve and follow ALPHA MD channel', id: 'mychannel' },
+                                    { title: '🕐 Pakistan Time', description: 'Show current date and time', id: 'now' },
+                                    { title: '🛡️ Anti-Delete', description: 'Check or control deleted-message saver', id: 'antidelete' },
+                                    { title: '🌸 Auto React', description: 'Check auto-reaction settings', id: 'autoreact' },
+                                    { title: '👁️ View Once Help', description: 'Save view-once media by replying', id: 'vv' }
+                                ]
+                            }
+                        ]
+                    })
+                },
+                // ── Direct command buttons ─────────────────
+                {
+                    name: 'quick_reply',
+                    buttonParamsJson: JSON.stringify({ display_text: '📚 ALL COMMANDS', id: 'allcmds' })
+                },
+                {
+                    name: 'quick_reply',
+                    buttonParamsJson: JSON.stringify({ display_text: '🛡️ ANTI-DELETE', id: 'antidelete' })
+                },
+                {
+                    name: 'quick_reply',
+                    buttonParamsJson: JSON.stringify({ display_text: '✅ BOT HEALTH', id: 'health' })
+                },
+                {
+                    name: 'quick_reply',
+                    buttonParamsJson: JSON.stringify({ display_text: '📢 MY CHANNEL', id: 'mychannel' })
+                },
+                {
+                    name: 'quick_reply',
+                    buttonParamsJson: JSON.stringify({ display_text: '📋 LIST MENU', id: 'listmenu' })
+                },
+                // ── URL Buttons ──────────────────────────
+                ...(pairingUrl ? [{
+                    name: 'cta_url',
+                    buttonParamsJson: JSON.stringify({
+                        display_text: '🔗 PAIRING SITE',
+                        url: pairingUrl
+                    })
+                }] : []),
+                {
+                    name: 'cta_url',
+                    buttonParamsJson: JSON.stringify({
+                        display_text: '🎀 🄲🄷🄰🄽🄽🄴🄻 ✌︎㋡',
+                        url: config.CHANNEL_LINK || 'https://whatsapp.com/channel/0029VbEHpir6mYPSxtiCRs2q'
+                    })
+                },
+                {
+                    name: 'cta_url',
+                    buttonParamsJson: JSON.stringify({
+                        display_text: '👑 🄾🅆🄽🄴🅁 ✌︎㋡',
+                        url: config.OWNER_LINK || 'https://wa.me/923235605702'
+                    })
+                }
+            ]
+        });
 
-        // Interactive buttons were intentionally removed from this command.
-        // WhatsApp rejects the old mixed payload when its list rows/buttons
-        // exceed client limits. Category menus remain available as direct
-        // commands such as .menu_ai, .menu_group and .menu_settings.
+        // ── STEP 3: Send Random Audio ─────────────────────────
+        try {
+            const audioCheck = await axios.head(randomAudio).catch(() => null);
+            if (audioCheck && audioCheck.status === 200) {
+                await conn.sendMessage(from, {
+                    audio: { url: randomAudio },
+                    mimetype: 'audio/mpeg',
+                    ptt: false,
+                    contextInfo: contextInfo
+                }, { quoted: fakevCard });
+            }
+        } catch (audioError) {
+            console.log('🌸 Audio send skipped:', audioError.message);
+        }
 
         // ── Reaction ───────────────────────────────────────────
         await conn.sendMessage(from, { react: { text: '💖', key: mek.key } });
@@ -403,7 +459,6 @@ waqar({
 │  ✿ .matrix [text]
 │  ✿ .1917 [text]
 │  ✿ .fancy [text]
-│  ✿ .tx [1-4] [text] - Unicode font styles
 ╰────────────────────○
 > ALPHA MD
     `.trim();
@@ -436,15 +491,15 @@ waqar({
 │  ✿ .play [name/url]
 │  ✿ .ytdl [name/url]
 │  ✿ .video [name/url]
-│  ✿ .splitstatus (reply to video)
 │  ✿ .ytmp3 [url]
 │  ✿ .ytmp4 [url]
 │  ✿ .dp (get profile pic)
 │  ✿ .getpp [number]
 │  ✿ .vv (reply to once view)
 │  ✿ .save (reply to media)
+│  ✿ .facebook [url]
+│  ✿ .fb [url]
 │  ✿ .tiktok [url]
-│  ✿ .ttdl [url]
 │  ✿ .mediafire [url]
 │  ✿ .instagram [url]
 │  ✿ .igdl [url]
@@ -479,6 +534,7 @@ waqar({
 ╭────────────────────◇
 │  ✿ 🛠 ᴜᴛɪʟɪᴛʏ ✿
 │  ✿━━━━━━━━━━━━━━━✿
+│  ✿ .simdata [number]
 │  ✿ .time
 │  ✿ .repo
 │  ✿ .owner
@@ -587,8 +643,8 @@ waqar({
 │  ✿ 🤖 ᴀɪ ✿
 │  ✿━━━━━━━━━━━━━━━✿
 │  ✿ .ai [question]
-│  ✿ .openai [question]
-│  ✿ .deepseek [question]
+│  ✿ .gpt [question]
+│  ✿ .gemini [question]
 │  ✿ .dalle [prompt]
 │  ✿ .remini (reply to image)
 │  ✿ .aiart [prompt]
@@ -644,5 +700,3 @@ waqar({
 console.log('ALPHA MD - Tap to Select Menu with Image + Text Loaded! 💖');
 console.log('📌 Video URLs: ${VIDEO_URLS.length} | Audio URLs: ${AUDIO_URLS.length}');
 console.log('📌 Category images: ${Object.keys(CATEGORY_IMAGES).length}');
-
-module.exports = { buildCommandSections, normalizeCommandName };

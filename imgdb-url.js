@@ -6,15 +6,15 @@
 
 const axios = require("axios");
 const FormData = require('form-data');
-const { downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const { waqar } = require("../waqar");
+const { sendButtons } = require('gifted-btns');
 
 const IMGBB_API_KEY = process.env.IMGBB_API_KEY || '';
 const IMGBB_API_URL = 'https://api.imgbb.com/1/upload';
 
 waqar({
     'pattern': "tourl",
-    'alias': ["imgtourl", "imgurl", "geturl"],
+    'alias': ["imgtourl", "imgurl", "url", "geturl", "upload"],
     'react': '🖼️',
     'desc': "Convert image to ImgBB URL with caption",
     'category': "utility",
@@ -187,8 +187,27 @@ waqar({
         captionText += `🔗 *URL:* ${resultUrl}\n\n`;
         captionText += `> *© Uploaded by ALPHA MD 🍸*`;
 
-        // Keep the returned URL in plain text instead of relying on interactive buttons.
-        await conn.sendMessage(from, { text: captionText });
+        // ── Send with buttons ──
+        await sendButtons(conn, from, {
+            title: '',
+            text: captionText,
+            buttons: [
+                {
+                    name: 'cta_copy',
+                    buttonParamsJson: JSON.stringify({
+                        display_text: '📋 Copy URL',
+                        copy_code: resultUrl
+                    })
+                },
+                {
+                    name: 'cta_url',
+                    buttonParamsJson: JSON.stringify({
+                        display_text: '🌐 Open Link',
+                        url: resultUrl
+                    })
+                }
+            ]
+        });
 
     } catch (error) {
         console.error('[tourl] Error:', error);
