@@ -1,0 +1,18 @@
+{
+  "name": "♥️ ALPHA MD PAIR♥️",
+  "description": "SESSION ID GENERATOR FOR WHATSAPP BOTS",
+  "logo": "https://files.catbox.moe/2hpi1r.jpg",
+  "repository": "https://whatsapp.com/channel/0029VbEHpir6mYPSxtiCRs2q",
+  "keywords": ["@ ALPHA MD "],
+  "success_url": "/", 
+  "buildpacks": [
+    { "url": "https://github.com/heroku/heroku-buildpack-nodejs#latest" }
+  ],
+  "env": {      
+    "MESSAGE": {
+      "description": "Msg Attached With Session ID",
+      "value": "🔰 BY ||  ALPHA MD OFFICIAL 🔰",
+      "required": false 
+    }
+  }
+}
